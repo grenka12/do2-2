@@ -1,0 +1,113 @@
+<Window x:Class="SimplexMethodSolver.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Розв'язувач задач лінійного програмування симплекс-методом" 
+        Height="900" Width="1400"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        
+        <!-- Menu -->
+        <Menu Grid.Row="0">
+            <MenuItem Header="Файл">
+                <MenuItem Header="Відкрити файл" Click="OpenFile_Click"/>
+                <MenuItem Header="Зберегти" Click="SaveFile_Click"/>
+                <Separator/>
+                <MenuItem Header="Вихід" Click="Exit_Click"/>
+            </MenuItem>
+            <MenuItem Header="Допомога">
+                <MenuItem Header="Про програму" Click="About_Click"/>
+            </MenuItem>
+        </Menu>
+        
+        <!-- Main Content -->
+        <TabControl Grid.Row="1">
+            <!-- Input Tab -->
+            <TabItem Header="Введення даних">
+                <ScrollViewer>
+                    <StackPanel Margin="10">
+                        <!-- Problem Size -->
+                        <GroupBox Header="Розмірність задачі" Margin="5">
+                            <Grid Margin="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="100"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="100"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Label Grid.Column="0" Content="Кількість змінних:"/>
+                                <TextBox Grid.Column="1" Name="txtVariablesCount" Text="3" Margin="5,0"/>
+                                <Label Grid.Column="2" Content="Кількість обмежень:"/>
+                                <TextBox Grid.Column="3" Name="txtConstraintsCount" Text="3" Margin="5,0"/>
+                                <Button Grid.Column="4" Name="btnGenerateInputs" Content="Генерувати поля" 
+                                        Click="GenerateInputs_Click" HorizontalAlignment="Left" Margin="10,0"/>
+                            </Grid>
+                        </GroupBox>
+                        
+                        <!-- Example Problem Button -->
+                        <Button Name="btnLoadExample" Content="Завантажити приклад з методички" 
+                                Click="LoadExample_Click" HorizontalAlignment="Center" 
+                                Padding="20,10" Margin="10" Background="LightGreen"/>
+                        
+                        <!-- Objective Function -->
+                        <GroupBox Header="Цільова функція" Margin="5" Name="grpObjective">
+                            <StackPanel Margin="10">
+                                <StackPanel Orientation="Horizontal" Margin="5">
+                                    <Label Content="Тип: "/>
+                                    <RadioButton Name="rbMaximize" Content="Максимізувати" IsChecked="True" Margin="5,0"/>
+                                    <RadioButton Name="rbMinimize" Content="Мінімізувати" Margin="5,0"/>
+                                </StackPanel>
+                                <StackPanel Name="pnlObjectiveCoeffs" Orientation="Horizontal" Margin="5">
+                                    <!-- Objective coefficients will be generated here -->
+                                </StackPanel>
+                            </StackPanel>
+                        </GroupBox>
+                        
+                        <!-- Constraints -->
+                        <GroupBox Header="Обмеження" Margin="5" Name="grpConstraints">
+                            <StackPanel Name="pnlConstraints" Margin="10">
+                                <!-- Constraints will be generated here -->
+                            </StackPanel>
+                        </GroupBox>
+                        
+                        <!-- Buttons -->
+                        <StackPanel Orientation="Horizontal" Margin="10" HorizontalAlignment="Center">
+                            <Button Name="btnSolve" Content="Розв'язати" Click="Solve_Click" 
+                                    Padding="20,5" Margin="5" IsEnabled="False"/>
+                            <Button Name="btnClear" Content="Очистити" Click="Clear_Click" 
+                                    Padding="20,5" Margin="5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            
+            <!-- Solution Tab -->
+            <TabItem Header="Розв'язок">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
+                        <Button Name="btnShowStep" Content="Наступний крок" Click="ShowNextStep_Click" 
+                                Padding="15,5" Margin="5" IsEnabled="False"/>
+                        <Button Name="btnShowAll" Content="Показати весь розв'язок" Click="ShowAllSteps_Click" 
+                                Padding="15,5" Margin="5" IsEnabled="False"/>
+                        <Label Name="lblCurrentStep" Content="" Margin="10,0"/>
+                    </StackPanel>
+                    
+                    <ScrollViewer Grid.Row="1" Name="svSolution">
+                        <StackPanel Name="pnlSolution" Margin="10">
+                            <!-- Solution steps will be displayed here -->
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
