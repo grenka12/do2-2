@@ -23,56 +23,52 @@ namespace SimplexMethodSolver
             CbColumn = new double[rows];
         }
 
-        public SimplexTable(double[,] table, string[] headers, string[] basisVariables, double[] cbColumn)
-        {
-            Table = table;
-            Headers = headers;
-            BasisVariables = basisVariables;
-            CbColumn = cbColumn;
-        }
-
         public void AddConstraintRow(double[] constraint, string basisVariable)
         {
-            int rows = Table.GetLength(0);
-            int cols = Table.GetLength(1);
+            int oldRows = Table.GetLength(0);
+            int oldCols = Table.GetLength(1);
+            int newRows = oldRows + 1;
+            int newCols = oldCols + 1;
 
-            // New table with one extra row and one extra column
-            var newTableData = new double[rows + 1, cols + 1];
-            var newBasisVariables = new string[rows + 1];
-            var newCbColumn = new double[rows + 1];
+            var newTableData = new double[newRows, newCols];
+            var newBasisVariables = new string[newRows];
+            var newCbColumn = new double[newRows];
 
-            // Update headers first
-            var newHeaders = Headers.ToList();
-            int slackVarCount = newHeaders.Count(h => h.StartsWith("s") || h.StartsWith("g"));
-            newHeaders.Add($"{basisVariable}");
+            // Update headers
+            var newHeaders = new List<string>(Headers);
+            newHeaders.Add(basisVariable);
             Headers = newHeaders.ToArray();
 
-            // Copy existing table, inserting a new column for the new slack variable
-            for (int i = 0; i < rows; i++)
+            // Copy constraint rows, leaving a gap for the new one
+            for (int i = 0; i < oldRows - 1; i++)
             {
-                for (int j = 0; j < cols; j++)
+                for (int j = 0; j < oldCols; j++)
                 {
                     newTableData[i, j] = Table[i, j];
                 }
+                newBasisVariables[i] = BasisVariables[i];
+                newCbColumn[i] = CbColumn[i];
             }
 
-            // Move objective row down
-            for (int j = 0; j < cols; j++)
-            {
-                newTableData[rows, j] = Table[rows - 1, j];
-            }
-            newBasisVariables[rows] = BasisVariables[rows-1];
-            newCbColumn[rows] = CbColumn[rows-1];
-
-            // Add the new constraint row
-            int newRowIndex = rows - 1;
+            // Add the new constraint row data
+            int newRowIndex = oldRows - 1;
             for (int j = 0; j < constraint.Length; j++)
             {
                 newTableData[newRowIndex, j] = constraint[j];
             }
-            newTableData[newRowIndex, cols] = 1; // Slack variable for the cut
+            newTableData[newRowIndex, newCols - 1] = 1; // New slack variable
             newBasisVariables[newRowIndex] = basisVariable;
             newCbColumn[newRowIndex] = 0;
+
+            // Copy objective row to the new last row
+            for (int j = 0; j < oldCols; j++)
+            {
+                newTableData[newRows - 1, j] = Table[oldRows - 1, j];
+            }
+            newTableData[newRows - 1, 0] = Table[oldRows - 1, 0]; // Objective value
+            newBasisVariables[newRows - 1] = BasisVariables[oldRows - 1];
+            newCbColumn[newRows - 1] = CbColumn[oldRows - 1];
+
 
             Table = newTableData;
             BasisVariables = newBasisVariables;

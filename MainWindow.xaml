@@ -69,6 +69,9 @@
                                 <StackPanel Name="pnlObjectiveCoeffs" Orientation="Horizontal" Margin="5">
                                     <!-- Objective coefficients will be generated here -->
                                 </StackPanel>
+                                <StackPanel Name="pnlIntegerVars" Orientation="Horizontal" Margin="5">
+                                    <!-- Integer variable checkboxes will be generated here -->
+                                </StackPanel>
                             </StackPanel>
                         </GroupBox>
                         

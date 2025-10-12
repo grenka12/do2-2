@@ -24,51 +24,47 @@ namespace SimplexMethodSolver
 
         private void LoadExample_Click(object sender, RoutedEventArgs e)
         {
-            // Integer programming example:
-            // Maximize F = x1 + x2
-            // Subject to:
-            // -2x1 + 2x2 <= 3
-            // 7x1 + 3x2 <= 22
-            // x1, x2 >= 0 and are integers
-            txtVariablesCount.Text = "2";
-            txtConstraintsCount.Text = "2";
+            // Load the example from methodology
+            txtVariablesCount.Text = "3";
+            txtConstraintsCount.Text = "3";
             GenerateInputFields();
 
+            // Set objective function: F = 10x₁ + 14x₂ + 12x₃ → max
             rbMaximize.IsChecked = true;
-            rbGomori.IsChecked = true;
-
-            var objCoeffs = new double[] { 1, 1 };
-            for (int i = 0; i < objCoeffs.Length; i++)
+            var objCoeffs = new double[] { 10, 14, 12 };
+            for (int i = 0; i < 3; i++)
             {
                 var txtBox = (TextBox)pnlObjectiveCoeffs.Children
                     .OfType<TextBox>()
                     .FirstOrDefault(tb => tb.Name == $"txtObjCoeff{i}");
-                if(txtBox != null) txtBox.Text = objCoeffs[i].ToString();
+                txtBox.Text = objCoeffs[i].ToString();
             }
 
-            var constraints = new double[,] { { -2, 2 }, { 7, 3 } };
-            var rhs = new double[] { 3, 22 };
+            // Set constraints
+            var constraints = new double[,] { {4, 2, 1}, {3, 1, 3}, {1, 2, 5} };
+            var rhs = new double[] { 180, 210, 244 };
 
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 3; i++)
             {
                 var constraintPanel = (StackPanel)pnlConstraints.Children[i];
-                for (int j = 0; j < 2; j++)
+
+                for (int j = 0; j < 3; j++)
                 {
                     var txtBox = (TextBox)constraintPanel.Children
                         .OfType<TextBox>()
                         .FirstOrDefault(tb => tb.Name == $"txtConstrCoeff{i}_{j}");
-                    if(txtBox != null) txtBox.Text = constraints[i, j].ToString();
+                    txtBox.Text = constraints[i, j].ToString();
                 }
 
                 var txtRHS = (TextBox)constraintPanel.Children
                     .OfType<TextBox>()
                     .FirstOrDefault(tb => tb.Name == $"txtConstrRHS{i}");
-                if(txtRHS != null) txtRHS.Text = rhs[i].ToString();
+                txtRHS.Text = rhs[i].ToString();
 
                 var cmbType = (ComboBox)constraintPanel.Children
                     .OfType<ComboBox>()
                     .FirstOrDefault(cb => cb.Name == $"cmbConstrType{i}");
-                if(cmbType != null) cmbType.SelectedIndex = 0; // <=
+                cmbType.SelectedIndex = 0; // ≤
             }
 
             btnSolve.IsEnabled = true;
@@ -107,7 +103,8 @@ namespace SimplexMethodSolver
         private void GenerateObjectiveFunction(int variablesCount)
         {
             pnlObjectiveCoeffs.Children.Clear();
-            
+            pnlIntegerVars.Children.Clear();
+
             Label lblF = new Label { Content = "F = " };
             pnlObjectiveCoeffs.Children.Add(lblF);
 
@@ -134,6 +131,20 @@ namespace SimplexMethodSolver
 
             Label lblTarget = new Label { Content = " → max" };
             pnlObjectiveCoeffs.Children.Add(lblTarget);
+
+            Label lblInteger = new Label { Content = "Integer Variables:" };
+            pnlIntegerVars.Children.Add(lblInteger);
+            for (int i = 0; i < variablesCount; i++)
+            {
+                CheckBox chkInteger = new CheckBox
+                {
+                    Name = $"chkInteger{i}",
+                    Content = $"x{i + 1}",
+                    IsChecked = true,
+                    Margin = new Thickness(5)
+                };
+                pnlIntegerVars.Children.Add(chkInteger);
+            }
         }
 
         private void GenerateConstraints(int variablesCount, int constraintsCount)
@@ -202,35 +213,34 @@ namespace SimplexMethodSolver
             try
             {
                 model = CreateModelFromInput();
-                
+
                 if (!ValidateInput(model))
                     return;
 
-                if (rbSimplex.IsChecked == true)
-                {
-                    var simplexSolver = new SimplexSolver(model);
-                    simplexSolver.Solve();
-                    solutionSteps = simplexSolver.Iterations;
-                }
-                else // Gomori method
+                if (rbGomori.IsChecked == true)
                 {
                     var gomoriSolver = new GomoriSolver(model);
                     solutionSteps = gomoriSolver.Solve();
                 }
-                
+                else
+                {
+                    var simplexSolver = new SimplexSolver(model);
+                    solutionSteps = simplexSolver.Solve();
+                }
+
                 currentStepIndex = 0;
                 btnShowStep.IsEnabled = true;
                 btnShowAll.IsEnabled = true;
-                
+
                 // Switch to solution tab
                 var tabControl = (TabControl)((Grid)Content).Children[1];
                 tabControl.SelectedIndex = 1;
-                
+
                 DisplayInitialProblem();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Помилка при розв'язанні: " + ex.Message, "Помилка", 
+                MessageBox.Show("Error during solution: " + ex.Message, "Error",
                                 MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -247,16 +257,22 @@ namespace SimplexMethodSolver
                 ObjectiveCoefficients = new double[variablesCount],
                 ConstraintMatrix = new double[constraintsCount, variablesCount],
                 RightHandSide = new double[constraintsCount],
-                ConstraintTypes = new ConstraintType[constraintsCount]
+                ConstraintTypes = new ConstraintType[constraintsCount],
+                IsInteger = new bool[variablesCount]
             };
 
-            // Objective coefficients
+            // Objective coefficients and integer flags
             for (int i = 0; i < variablesCount; i++)
             {
                 var txtBox = (TextBox)pnlObjectiveCoeffs.Children
                     .OfType<TextBox>()
                     .FirstOrDefault(tb => tb.Name == $"txtObjCoeff{i}");
                 model.ObjectiveCoefficients[i] = double.Parse(txtBox.Text);
+
+                var chkBox = (CheckBox)pnlIntegerVars.Children
+                    .OfType<CheckBox>()
+                    .FirstOrDefault(cb => cb.Name == $"chkInteger{i}");
+                if (chkBox != null) model.IsInteger[i] = chkBox.IsChecked == true;
             }
 
             // Constraints
@@ -414,123 +430,98 @@ namespace SimplexMethodSolver
         private Grid CreateTableGrid(SimplexTable table)
         {
             Grid grid = new Grid();
-            
-            // Add columns: yb, cb, P0, c1/P1, c2/P2, ...
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) }); // yb
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) }); // cb
-            
-            for (int j = 0; j < table.Headers.Length - 2; j++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) }); // Базис
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) }); // Вільний член
+
+            for (int j = 0; j < table.Table.GetLength(1) - 1; j++)
             {
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
             }
 
-            // Add rows
-            for (int i = 0; i <= table.Table.GetLength(0); i++)
+            for (int i = 0; i <= table.Table.GetLength(0) + 1; i++) // +1 for multi-row header
             {
-                grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(35) });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             }
 
-            // Header row
-            for (int j = 0; j < table.Headers.Length; j++)
+            // Headers
+            CreateHeader(grid, 0, 0, "Базис", 2, 2);
+            CreateHeader(grid, 0, 2, "Змінні", table.Table.GetLength(1) - 1);
+            if (table.Headers != null)
             {
-                Border headerBorder = new Border
+                for (int j = 1; j < table.Table.GetLength(1); j++)
                 {
-                    BorderBrush = Brushes.Black,
-                    BorderThickness = new Thickness(1),
-                    Background = Brushes.LightGray
-                };
-                
-                TextBlock headerText = new TextBlock
-                {
-                    Text = table.Headers[j] ?? "",
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    FontWeight = FontWeights.Bold,
-                    FontSize = 10,
-                    TextWrapping = TextWrapping.Wrap
-                };
-                
-                headerBorder.Child = headerText;
-                Grid.SetRow(headerBorder, 0);
-                Grid.SetColumn(headerBorder, j);
-                grid.Children.Add(headerBorder);
+                    if (j + 2 < table.Headers.Length)
+                        CreateHeader(grid, 1, j + 1, table.Headers[j + 2]);
+                }
             }
+
 
             // Data rows
             for (int i = 0; i < table.Table.GetLength(0); i++)
             {
-                // yb column (basis variables)
-                Border ybBorder = new Border
-                {
-                    BorderBrush = Brushes.Black,
-                    BorderThickness = new Thickness(1),
-                    Background = Brushes.LightYellow
-                };
-                
-                TextBlock ybText = new TextBlock
-                {
-                    Text = table.BasisVariables[i],
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    FontWeight = FontWeights.Bold
-                };
-                
-                ybBorder.Child = ybText;
-                Grid.SetRow(ybBorder, i + 1);
-                Grid.SetColumn(ybBorder, 0);
-                grid.Children.Add(ybBorder);
+                CreateCell(grid, i + 2, 0, table.BasisVariables[i], true); // Basis
+                CreateCell(grid, i + 2, 1, ToFraction(table.Table[i, 0])); // Free term
 
-                // cb column 
-                Border cbBorder = new Border
+                for (int j = 1; j < table.Table.GetLength(1); j++)
                 {
-                    BorderBrush = Brushes.Black,
-                    BorderThickness = new Thickness(1),
-                    Background = Brushes.LightBlue
-                };
-                
-                TextBlock cbText = new TextBlock
-                {
-                    Text = table.CbColumn[i].ToString("F0"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                
-                cbBorder.Child = cbText;
-                Grid.SetRow(cbBorder, i + 1);
-                Grid.SetColumn(cbBorder, 1);
-                grid.Children.Add(cbBorder);
-
-                // Table values (P0, c1/P1, c2/P2, ...)
-                for (int j = 0; j < table.Table.GetLength(1); j++)
-                {
-                    Border cellBorder = new Border
-                    {
-                        BorderBrush = Brushes.Black,
-                        BorderThickness = new Thickness(1)
-                    };
-                    
-                    TextBlock cellText = new TextBlock
-                    {
-                        Text = table.Table[i, j].ToString("F3"),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    
-                    // Highlight pivot element
-                    if (table.PivotRow == i && table.PivotColumn == j)
-                    {
-                        cellBorder.Background = Brushes.Yellow;
-                        cellText.FontWeight = FontWeights.Bold;
-                    }
-                    
-                    cellBorder.Child = cellText;
-                    Grid.SetRow(cellBorder, i + 1);
-                    Grid.SetColumn(cellBorder, j + 2); // +2 for yb and cb columns
-                    grid.Children.Add(cellBorder);
+                    CreateCell(grid, i + 2, j + 1, ToFraction(table.Table[i, j]));
                 }
             }
 
             return grid;
+        }
+
+        private void CreateHeader(Grid grid, int row, int col, string text, int colSpan = 1, int rowSpan = 1)
+        {
+            Border headerBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Background = Brushes.LightGray };
+            TextBlock headerText = new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+            headerBorder.Child = headerText;
+            Grid.SetRow(headerBorder, row);
+            Grid.SetColumn(headerBorder, col);
+            if (colSpan > 1) Grid.SetColumnSpan(headerBorder, colSpan);
+            if (rowSpan > 1) Grid.SetRowSpan(headerBorder, rowSpan);
+            grid.Children.Add(headerBorder);
+        }
+
+        private void CreateCell(Grid grid, int row, int col, string text, bool isBold = false)
+        {
+            Border cellBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1) };
+            TextBlock cellText = new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (isBold) cellText.FontWeight = FontWeights.Bold;
+            cellBorder.Child = cellText;
+            Grid.SetRow(cellBorder, row);
+            Grid.SetColumn(cellBorder, col);
+            grid.Children.Add(cellBorder);
+        }
+
+        public static string ToFraction(double value, double tolerance = 1e-9)
+        {
+            if (Math.Abs(value - Math.Round(value)) < tolerance)
+                return Math.Round(value).ToString();
+
+            int sign = Math.Sign(value);
+            value = Math.Abs(value);
+
+            long wholePart = (long)value;
+            value -= wholePart;
+
+            if (value < tolerance)
+                return (sign * wholePart).ToString();
+
+            long bestDen = 1;
+            for (long den = 2; den <= 1000; den++)
+            {
+                long num = (long)Math.Round(value * den);
+                if (Math.Abs(value - (double)num / den) < tolerance)
+                {
+                    bestDen = den;
+                    break;
+                }
+            }
+            long bestNum = (long)Math.Round(value * bestDen);
+            long totalNum = sign * (wholePart * bestDen + bestNum);
+
+            return $"{totalNum}/{bestDen}";
         }
 
         private void DisplayFinalResult()
@@ -538,7 +529,7 @@ namespace SimplexMethodSolver
             if (solutionSteps.Count == 0) return;
 
             var lastTable = solutionSteps.Last();
-            
+
             GroupBox resultGroup = new GroupBox
             {
                 Header = "Результат",
@@ -575,9 +566,8 @@ namespace SimplexMethodSolver
             bool isInteger = rbGomori.IsChecked == true;
             result = $"Optimal {(isInteger ? "integer " : "")}solution found!\n\n";
 
-            // Extract solution from final table
             var solution = new Dictionary<string, double>();
-            for(int i = 1; i <= model.VariablesCount; i++)
+            for (int i = 1; i <= model.VariablesCount; i++)
             {
                 solution[$"x{i}"] = 0;
             }
@@ -592,20 +582,76 @@ namespace SimplexMethodSolver
             }
 
             result += "Solution vector:\n";
-            foreach(var sol in solution)
+            foreach (var sol in solution)
             {
-                result += $"{sol.Key} = {sol.Value:F3}\n";
+                result += $"{sol.Key} = {ToFraction(sol.Value)}\n";
             }
 
             result += $"\nOptimal objective function value:\n";
-            result += $"F = {table.ObjectiveValue:F3}\n";
+            result += $"F = {ToFraction(table.ObjectiveValue)}\n";
 
             return result;
         }
 
         private void OpenFile_Click(object sender, RoutedEventArgs e)
         {
-            // File operations implementation
+            OpenFileDialog openFileDialog = new OpenFileDialog();
+            openFileDialog.Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*";
+            if (openFileDialog.ShowDialog() == true)
+            {
+                try
+                {
+                    string[] lines = File.ReadAllLines(openFileDialog.FileName);
+                    if (lines.Length < 2)
+                    {
+                        MessageBox.Show("Invalid file format.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                        return;
+                    }
+
+                    string[] dimensions = lines[0].Split(' ');
+                    int variablesCount = int.Parse(dimensions[0]);
+                    int constraintsCount = int.Parse(dimensions[1]);
+
+                    txtVariablesCount.Text = variablesCount.ToString();
+                    txtConstraintsCount.Text = constraintsCount.ToString();
+                    GenerateInputFields();
+
+                    string[] objCoeffsStr = lines[1].Split(' ');
+                    var objCoeffs = objCoeffsStr.Select(double.Parse).ToArray();
+                    for (int i = 0; i < objCoeffs.Length; i++)
+                    {
+                        var txtBox = (TextBox)pnlObjectiveCoeffs.Children
+                            .OfType<TextBox>()
+                            .FirstOrDefault(tb => tb.Name == $"txtObjCoeff{i}");
+                        if (txtBox != null) txtBox.Text = objCoeffs[i].ToString();
+                    }
+
+                    for (int i = 0; i < constraintsCount; i++)
+                    {
+                        string[] constraintLine = lines[i + 2].Split(' ');
+                        var constraintValues = constraintLine.Select(double.Parse).ToArray();
+                        var constraintPanel = (StackPanel)pnlConstraints.Children[i];
+                        for (int j = 0; j < variablesCount; j++)
+                        {
+                            var txtBox = (TextBox)constraintPanel.Children
+                                .OfType<TextBox>()
+                                .FirstOrDefault(tb => tb.Name == $"txtConstrCoeff{i}_{j}");
+                            if (txtBox != null) txtBox.Text = constraintValues[j].ToString();
+                        }
+
+                        var txtRHS = (TextBox)constraintPanel.Children
+                            .OfType<TextBox>()
+                            .FirstOrDefault(tb => tb.Name == $"txtConstrRHS{i}");
+                        if (txtRHS != null) txtRHS.Text = constraintValues[variablesCount].ToString();
+                    }
+
+                    btnSolve.IsEnabled = true;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Error reading file: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
         }
 
         private void SaveFile_Click(object sender, RoutedEventArgs e)

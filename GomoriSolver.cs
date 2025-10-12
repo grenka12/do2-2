@@ -9,55 +9,57 @@ namespace SimplexMethodSolver
         private LinearProgrammingModel originalModel;
         public List<SimplexTable> Iterations { get; private set; }
         private const double Epsilon = 1e-9;
+        private SimplexSolver simplexSolver;
 
         public GomoriSolver(LinearProgrammingModel model)
         {
             originalModel = model.Clone();
             Iterations = new List<SimplexTable>();
+            simplexSolver = new SimplexSolver(originalModel);
         }
 
         public List<SimplexTable> Solve()
         {
-            var simplexSolver = new SimplexSolver(originalModel);
             var currentTable = simplexSolver.Solve();
             Iterations.AddRange(simplexSolver.Iterations);
 
             int gomoriIteration = 0;
-            while (gomoriIteration < 10) // Safety break
+            while (true)
             {
-                currentTable.Description = $"Gomori Iteration {gomoriIteration + 1}";
-
                 if (IsSolutionInteger(currentTable))
                 {
-                    currentTable.Description += " - Optimal Integer Solution Found";
+                    currentTable.Description = "Optimal Integer Solution Found";
                     currentTable.IsOptimal = true;
-                    Iterations.Add(currentTable.Clone());
+                    if(Iterations.Last() != currentTable) Iterations.Add(currentTable.Clone());
                     return Iterations;
                 }
 
                 int pivotRow = SelectPivotRowForCut(currentTable);
                 if (pivotRow == -1)
                 {
-                    // Should not happen if solution is not integer
+                    currentTable.Description = "Could not find a valid row for a Gomori cut.";
+                    if(Iterations.Last() != currentTable) Iterations.Add(currentTable.Clone());
                     break;
                 }
 
-                var cutConstraint = GenerateGomoriCut(currentTable, pivotRow);
+                gomoriIteration++;
+                currentTable.Description = $"Gomori Iteration {gomoriIteration}: Add Cut";
 
-                currentTable.AddConstraintRow(cutConstraint, $"g{gomoriIteration + 1}");
-                currentTable.Description += " - Gomori Cut Added";
+                var cutConstraint = GenerateGomoriCut(currentTable, pivotRow);
+                currentTable.AddConstraintRow(cutConstraint, $"s{originalModel.ConstraintTypes.Length + gomoriIteration}");
+
                 Iterations.Add(currentTable.Clone());
 
-                // Re-solve using Dual Simplex
-                var dualSolver = new SimplexSolver(originalModel)
-                {
-                    CurrentTable = currentTable, // Start with the modified table
-                    Iterations = this.Iterations // Continue the iteration log
-                };
-                dualSolver.SolveDualSimplex();
-                currentTable = dualSolver.CurrentTable;
+                simplexSolver.currentTable = currentTable;
+                simplexSolver.SolveDualSimplex();
+                currentTable = simplexSolver.currentTable;
 
-                gomoriIteration++;
+                if (!currentTable.IsOptimal)
+                {
+                    currentTable.Description = "Problem became infeasible after adding cut.";
+                    if(Iterations.Last() != currentTable) Iterations.Add(currentTable.Clone());
+                    break;
+                }
             }
 
             return Iterations;
@@ -67,10 +69,17 @@ namespace SimplexMethodSolver
         {
             for (int i = 0; i < table.Table.GetLength(0) - 1; i++)
             {
-                double value = table.Table[i, 0];
-                if (Math.Abs(value - Math.Round(value)) > Epsilon)
+                if (table.BasisVariables[i].StartsWith("x"))
                 {
-                    return false;
+                    int varIndex = int.Parse(table.BasisVariables[i].Substring(1)) - 1;
+                    if (varIndex < originalModel.IsInteger.Length && originalModel.IsInteger[varIndex])
+                    {
+                        double value = table.Table[i, 0];
+                        if (Math.Abs(value - Math.Round(value)) > Epsilon)
+                        {
+                            return false;
+                        }
+                    }
                 }
             }
             return true;
@@ -82,12 +91,19 @@ namespace SimplexMethodSolver
             double maxFractionalPart = 0;
             for (int i = 0; i < table.Table.GetLength(0) - 1; i++)
             {
-                double value = table.Table[i, 0];
-                double fractionalPart = value - Math.Floor(value);
-                if (fractionalPart > Epsilon && fractionalPart > maxFractionalPart)
+                 if (table.BasisVariables[i].StartsWith("x"))
                 {
-                    maxFractionalPart = fractionalPart;
-                    pivotRow = i;
+                    int varIndex = int.Parse(table.BasisVariables[i].Substring(1)) - 1;
+                    if (varIndex < originalModel.IsInteger.Length && originalModel.IsInteger[varIndex])
+                    {
+                        double value = table.Table[i, 0];
+                        double fractionalPart = value - Math.Floor(value);
+                        if (fractionalPart > Epsilon && fractionalPart > maxFractionalPart)
+                        {
+                            maxFractionalPart = fractionalPart;
+                            pivotRow = i;
+                        }
+                    }
                 }
             }
             return pivotRow;
@@ -98,16 +114,14 @@ namespace SimplexMethodSolver
             int cols = table.Table.GetLength(1);
             var cut = new double[cols];
 
-            // The cut is of the form: Σ(f_ij * x_j) >= f_i0
-            // Or in canonical form for adding to the tableau: -Σ(f_ij * x_j) <= -f_i0
+            double f0 = table.Table[pivotRow, 0] - Math.Floor(table.Table[pivotRow, 0]);
+            cut[0] = -f0;
 
-            // RHS of the cut constraint
-            cut[0] = -(table.Table[pivotRow, 0] - Math.Floor(table.Table[pivotRow, 0]));
-
-            // Coefficients of the cut constraint
             for (int j = 1; j < cols; j++)
             {
-                cut[j] = -(table.Table[pivotRow, j] - Math.Floor(table.Table[pivotRow, j]));
+                double val = table.Table[pivotRow, j];
+                double fj = val - Math.Floor(val);
+                cut[j] = -fj;
             }
 
             return cut;

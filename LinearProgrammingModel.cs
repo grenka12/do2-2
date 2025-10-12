@@ -17,6 +17,7 @@ namespace SimplexMethodSolver
         public double[,] ConstraintMatrix { get; set; }
         public double[] RightHandSide { get; set; }
         public ConstraintType[] ConstraintTypes { get; set; }
+        public bool[] IsInteger { get; set; }
 
         public LinearProgrammingModel()
         {
@@ -31,13 +32,18 @@ namespace SimplexMethodSolver
                 ObjectiveCoefficients = new double[this.ObjectiveCoefficients.Length],
                 ConstraintMatrix = new double[this.ConstraintMatrix.GetLength(0), this.ConstraintMatrix.GetLength(1)],
                 RightHandSide = new double[this.RightHandSide.Length],
-                ConstraintTypes = new ConstraintType[this.ConstraintTypes.Length]
+                ConstraintTypes = new ConstraintType[this.ConstraintTypes.Length],
+                IsInteger = new bool[this.VariablesCount]
             };
 
             Array.Copy(this.ObjectiveCoefficients, clone.ObjectiveCoefficients, this.ObjectiveCoefficients.Length);
             Array.Copy(this.ConstraintMatrix, clone.ConstraintMatrix, this.ConstraintMatrix.Length);
             Array.Copy(this.RightHandSide, clone.RightHandSide, this.RightHandSide.Length);
             Array.Copy(this.ConstraintTypes, clone.ConstraintTypes, this.ConstraintTypes.Length);
+            if (this.IsInteger != null)
+            {
+                Array.Copy(this.IsInteger, clone.IsInteger, this.IsInteger.Length);
+            }
 
             return clone;
         }
