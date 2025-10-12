@@ -103,7 +103,7 @@ namespace SimplexMethodSolver
         private void GenerateObjectiveFunction(int variablesCount)
         {
             pnlObjectiveCoeffs.Children.Clear();
-            pnlIntegerVars.Children.Clear();
+            if(pnlIntegerVars != null) pnlIntegerVars.Children.Clear();
 
             Label lblF = new Label { Content = "F = " };
             pnlObjectiveCoeffs.Children.Add(lblF);
@@ -132,18 +132,21 @@ namespace SimplexMethodSolver
             Label lblTarget = new Label { Content = " → max" };
             pnlObjectiveCoeffs.Children.Add(lblTarget);
 
-            Label lblInteger = new Label { Content = "Integer Variables:" };
-            pnlIntegerVars.Children.Add(lblInteger);
-            for (int i = 0; i < variablesCount; i++)
+            if (pnlIntegerVars != null)
             {
-                CheckBox chkInteger = new CheckBox
+                Label lblInteger = new Label { Content = "Integer Variables:" };
+                pnlIntegerVars.Children.Add(lblInteger);
+                for (int i = 0; i < variablesCount; i++)
                 {
-                    Name = $"chkInteger{i}",
-                    Content = $"x{i + 1}",
-                    IsChecked = true,
-                    Margin = new Thickness(5)
-                };
-                pnlIntegerVars.Children.Add(chkInteger);
+                    CheckBox chkInteger = new CheckBox
+                    {
+                        Name = $"chkInteger{i}",
+                        Content = $"x{i + 1}",
+                        IsChecked = true,
+                        Margin = new Thickness(5)
+                    };
+                    pnlIntegerVars.Children.Add(chkInteger);
+                }
             }
         }
 
@@ -219,13 +222,13 @@ namespace SimplexMethodSolver
 
                 if (rbGomori.IsChecked == true)
                 {
-                    var gomoriSolver = new GomoriSolver(model);
-                    solutionSteps = gomoriSolver.Solve();
+                    var solver = new SimplexSolver(model);
+                    solutionSteps = solver.SolveGomori();
                 }
                 else
                 {
-                    var simplexSolver = new SimplexSolver(model);
-                    solutionSteps = simplexSolver.Solve();
+                    var solver = new SimplexSolver(model);
+                    solutionSteps = solver.Solve();
                 }
 
                 currentStepIndex = 0;
@@ -269,10 +272,13 @@ namespace SimplexMethodSolver
                     .FirstOrDefault(tb => tb.Name == $"txtObjCoeff{i}");
                 model.ObjectiveCoefficients[i] = double.Parse(txtBox.Text);
 
-                var chkBox = (CheckBox)pnlIntegerVars.Children
-                    .OfType<CheckBox>()
-                    .FirstOrDefault(cb => cb.Name == $"chkInteger{i}");
-                if (chkBox != null) model.IsInteger[i] = chkBox.IsChecked == true;
+                if (pnlIntegerVars != null)
+                {
+                    var chkBox = (CheckBox)pnlIntegerVars.Children
+                        .OfType<CheckBox>()
+                        .FirstOrDefault(cb => cb.Name == $"chkInteger{i}");
+                    if (chkBox != null) model.IsInteger[i] = chkBox.IsChecked == true;
+                }
             }
 
             // Constraints

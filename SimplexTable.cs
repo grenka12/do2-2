@@ -34,12 +34,10 @@ namespace SimplexMethodSolver
             var newBasisVariables = new string[newRows];
             var newCbColumn = new double[newRows];
 
-            // Update headers
             var newHeaders = new List<string>(Headers);
             newHeaders.Add(basisVariable);
             Headers = newHeaders.ToArray();
 
-            // Copy constraint rows, leaving a gap for the new one
             for (int i = 0; i < oldRows - 1; i++)
             {
                 for (int j = 0; j < oldCols; j++)
@@ -50,25 +48,21 @@ namespace SimplexMethodSolver
                 newCbColumn[i] = CbColumn[i];
             }
 
-            // Add the new constraint row data
             int newRowIndex = oldRows - 1;
             for (int j = 0; j < constraint.Length; j++)
             {
                 newTableData[newRowIndex, j] = constraint[j];
             }
-            newTableData[newRowIndex, newCols - 1] = 1; // New slack variable
+            newTableData[newRowIndex, newCols - 1] = 1;
             newBasisVariables[newRowIndex] = basisVariable;
             newCbColumn[newRowIndex] = 0;
 
-            // Copy objective row to the new last row
             for (int j = 0; j < oldCols; j++)
             {
                 newTableData[newRows - 1, j] = Table[oldRows - 1, j];
             }
-            newTableData[newRows - 1, 0] = Table[oldRows - 1, 0]; // Objective value
             newBasisVariables[newRows - 1] = BasisVariables[oldRows - 1];
             newCbColumn[newRows - 1] = CbColumn[oldRows - 1];
-
 
             Table = newTableData;
             BasisVariables = newBasisVariables;

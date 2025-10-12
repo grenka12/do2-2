@@ -142,7 +142,113 @@ namespace SimplexMethodSolver
             }
         }
 
-        public void SolveDualSimplex()
+        public List<SimplexTable> SolveGomori()
+        {
+            SolvePrimalProblem();
+
+            int gomoriIteration = 0;
+            while (gomoriIteration < 20) // Safety break
+            {
+                if (IsSolutionInteger())
+                {
+                    currentTable.Description = "Optimal Integer Solution Found";
+                    currentTable.IsOptimal = true;
+                    iterations.Add(currentTable.Clone());
+                    return iterations;
+                }
+
+                int pivotRow = SelectPivotRowForCut();
+                if (pivotRow == -1)
+                {
+                    currentTable.Description = "Could not find a valid row for a Gomori cut.";
+                    iterations.Add(currentTable.Clone());
+                    break;
+                }
+
+                gomoriIteration++;
+                currentTable.Description = $"Gomori Iteration {gomoriIteration}: Add Cut";
+
+                var cutConstraint = GenerateGomoriCut(pivotRow);
+                currentTable.AddConstraintRow(cutConstraint, $"s{originalModel.ConstraintTypes.Length + gomoriIteration}");
+
+                iterations.Add(currentTable.Clone());
+
+                SolveDualSimplex();
+
+                if (!currentTable.IsOptimal)
+                {
+                    currentTable.Description = "Problem became infeasible after adding cut.";
+                    iterations.Add(currentTable.Clone());
+                    break;
+                }
+            }
+
+            return iterations;
+        }
+
+        private bool IsSolutionInteger()
+        {
+            for (int i = 0; i < currentTable.Table.GetLength(0) - 1; i++)
+            {
+                if (currentTable.BasisVariables[i] != null && currentTable.BasisVariables[i].StartsWith("x"))
+                {
+                    int varIndex = int.Parse(currentTable.BasisVariables[i].Substring(1)) - 1;
+                    if (varIndex < originalModel.IsInteger.Length && originalModel.IsInteger[varIndex])
+                    {
+                        double value = currentTable.Table[i, 0];
+                        if (Math.Abs(value - Math.Round(value)) > 1e-9)
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        private int SelectPivotRowForCut()
+        {
+            int pivotRow = -1;
+            double maxFractionalPart = 0;
+            for (int i = 0; i < currentTable.Table.GetLength(0) - 1; i++)
+            {
+                if (currentTable.BasisVariables[i] != null && currentTable.BasisVariables[i].StartsWith("x"))
+                {
+                    int varIndex = int.Parse(currentTable.BasisVariables[i].Substring(1)) - 1;
+                    if (varIndex < originalModel.IsInteger.Length && originalModel.IsInteger[varIndex])
+                    {
+                        double value = currentTable.Table[i, 0];
+                        double fractionalPart = value - Math.Floor(value);
+                        if (fractionalPart > 1e-9 && fractionalPart > maxFractionalPart)
+                        {
+                            maxFractionalPart = fractionalPart;
+                            pivotRow = i;
+                        }
+                    }
+                }
+            }
+            return pivotRow;
+        }
+
+        private double[] GenerateGomoriCut(int pivotRow)
+        {
+            int cols = currentTable.Table.GetLength(1);
+            var cut = new double[cols];
+
+            double f0 = currentTable.Table[pivotRow, 0] - Math.Floor(currentTable.Table[pivotRow, 0]);
+            cut[0] = -f0;
+
+            for (int j = 1; j < cols; j++)
+            {
+                double val = currentTable.Table[pivotRow, j];
+                double fj = val - Math.Floor(val);
+                cut[j] = -fj;
+            }
+
+            return cut;
+        }
+
+        private void SolveDualSimplex()
         {
             int maxIterations = 20;
             int iteration = 1;
@@ -167,7 +273,8 @@ namespace SimplexMethodSolver
                     return;
                 }
 
-                PerformPivotOperation(pivotRow, pivotCol, $"Iteration {iterations.Count} (Dual Simplex)");
+                PerformPivotOperation(pivotRow, pivotCol);
+                currentTable.Description = $"Iteration {iterations.Count} (Dual Simplex)";
                 iteration++;
             }
         }

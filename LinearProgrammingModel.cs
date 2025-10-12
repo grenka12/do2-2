@@ -42,6 +42,7 @@ namespace SimplexMethodSolver
             Array.Copy(this.ConstraintTypes, clone.ConstraintTypes, this.ConstraintTypes.Length);
             if (this.IsInteger != null)
             {
+                clone.IsInteger = new bool[this.IsInteger.Length];
                 Array.Copy(this.IsInteger, clone.IsInteger, this.IsInteger.Length);
             }
 
