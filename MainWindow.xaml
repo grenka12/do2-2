@@ -61,6 +61,11 @@
                                     <RadioButton Name="rbMaximize" Content="Максимізувати" IsChecked="True" Margin="5,0"/>
                                     <RadioButton Name="rbMinimize" Content="Мінімізувати" Margin="5,0"/>
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="5">
+                                    <Label Content="Метод: "/>
+                                    <RadioButton Name="rbSimplex" Content="Симплекс-метод" IsChecked="True" Margin="5,0"/>
+                                    <RadioButton Name="rbGomori" Content="Метод Гоморі (цілочисельний)" Margin="5,0"/>
+                                </StackPanel>
                                 <StackPanel Name="pnlObjectiveCoeffs" Orientation="Horizontal" Margin="5">
                                     <!-- Objective coefficients will be generated here -->
                                 </StackPanel>

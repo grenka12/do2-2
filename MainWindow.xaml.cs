@@ -24,49 +24,53 @@ namespace SimplexMethodSolver
 
         private void LoadExample_Click(object sender, RoutedEventArgs e)
         {
-            // Load the example from methodology
-            txtVariablesCount.Text = "3";
-            txtConstraintsCount.Text = "3";
+            // Integer programming example:
+            // Maximize F = x1 + x2
+            // Subject to:
+            // -2x1 + 2x2 <= 3
+            // 7x1 + 3x2 <= 22
+            // x1, x2 >= 0 and are integers
+            txtVariablesCount.Text = "2";
+            txtConstraintsCount.Text = "2";
             GenerateInputFields();
-            
-            // Set objective function: F = 10x₁ + 14x₂ + 12x₃ → max
+
             rbMaximize.IsChecked = true;
-            var objCoeffs = new double[] { 10, 14, 12 };
-            for (int i = 0; i < 3; i++)
+            rbGomori.IsChecked = true;
+
+            var objCoeffs = new double[] { 1, 1 };
+            for (int i = 0; i < objCoeffs.Length; i++)
             {
                 var txtBox = (TextBox)pnlObjectiveCoeffs.Children
                     .OfType<TextBox>()
                     .FirstOrDefault(tb => tb.Name == $"txtObjCoeff{i}");
-                txtBox.Text = objCoeffs[i].ToString();
+                if(txtBox != null) txtBox.Text = objCoeffs[i].ToString();
             }
-            
-            // Set constraints
-            var constraints = new double[,] { {4, 2, 1}, {3, 1, 3}, {1, 2, 5} };
-            var rhs = new double[] { 180, 210, 244 };
-            
-            for (int i = 0; i < 3; i++)
+
+            var constraints = new double[,] { { -2, 2 }, { 7, 3 } };
+            var rhs = new double[] { 3, 22 };
+
+            for (int i = 0; i < 2; i++)
             {
                 var constraintPanel = (StackPanel)pnlConstraints.Children[i];
-                
-                for (int j = 0; j < 3; j++)
+                for (int j = 0; j < 2; j++)
                 {
                     var txtBox = (TextBox)constraintPanel.Children
                         .OfType<TextBox>()
                         .FirstOrDefault(tb => tb.Name == $"txtConstrCoeff{i}_{j}");
-                    txtBox.Text = constraints[i, j].ToString();
+                    if(txtBox != null) txtBox.Text = constraints[i, j].ToString();
                 }
-                
+
                 var txtRHS = (TextBox)constraintPanel.Children
                     .OfType<TextBox>()
                     .FirstOrDefault(tb => tb.Name == $"txtConstrRHS{i}");
-                txtRHS.Text = rhs[i].ToString();
-                
+                if(txtRHS != null) txtRHS.Text = rhs[i].ToString();
+
                 var cmbType = (ComboBox)constraintPanel.Children
                     .OfType<ComboBox>()
                     .FirstOrDefault(cb => cb.Name == $"cmbConstrType{i}");
-                cmbType.SelectedIndex = 0; // ≤
+                if(cmbType != null) cmbType.SelectedIndex = 0; // <=
             }
-            
+
             btnSolve.IsEnabled = true;
         }
 
@@ -202,8 +206,17 @@ namespace SimplexMethodSolver
                 if (!ValidateInput(model))
                     return;
 
-                solver = new SimplexSolver(model);
-                solutionSteps = solver.Solve();
+                if (rbSimplex.IsChecked == true)
+                {
+                    var simplexSolver = new SimplexSolver(model);
+                    simplexSolver.Solve();
+                    solutionSteps = simplexSolver.Iterations;
+                }
+                else // Gomori method
+                {
+                    var gomoriSolver = new GomoriSolver(model);
+                    solutionSteps = gomoriSolver.Solve();
+                }
                 
                 currentStepIndex = 0;
                 btnShowStep.IsEnabled = true;
@@ -551,55 +564,41 @@ namespace SimplexMethodSolver
 
             if (!table.IsOptimal)
             {
-                result = "Задача не має оптимального розв'язку!\n\n";
+                result = "The problem does not have an optimal solution!\n\n";
                 if (table.IsUnbounded)
-                    result += "Функція необмежена на множині допустимих розв'язків.";
+                    result += "The function is unbounded on the set of feasible solutions.";
                 else
-                    result += "Множина допустимих розв'язків порожня.";
+                    result += "The set of feasible solutions is empty.";
                 return result;
             }
 
-            result = "Оптимальний розв'язок двоїстої задачі знайдено!\n\n";
+            bool isInteger = rbGomori.IsChecked == true;
+            result = $"Optimal {(isInteger ? "integer " : "")}solution found!\n\n";
 
             // Extract solution from final table
-            result += "Y* = (";
+            var solution = new Dictionary<string, double>();
+            for(int i = 1; i <= model.VariablesCount; i++)
+            {
+                solution[$"x{i}"] = 0;
+            }
 
-            // From the final table: y1=5.75, y2=0, y3=1.25, y4=14.25, y5=0, y6=0
-            double[] solution = new double[6];
-
-            // Parse basis variables
             for (int i = 0; i < table.BasisVariables.Length - 1; i++)
             {
-                if (table.BasisVariables[i].StartsWith("y"))
+                string varName = table.BasisVariables[i];
+                if (varName != null && varName.StartsWith("x"))
                 {
-                    int varIndex = int.Parse(table.BasisVariables[i].Substring(1)) - 1;
-                    if (varIndex >= 0 && varIndex < 6)
-                    {
-                        solution[varIndex] = table.Table[i, 0];
-                    }
+                    solution[varName] = table.Table[i, 0];
                 }
             }
 
-            // Format solution
-            for (int i = 0; i < 6; i++)
+            result += "Solution vector:\n";
+            foreach(var sol in solution)
             {
-                if (i > 0) result += ", ";
-                result += solution[i].ToString("F2");
+                result += $"{sol.Key} = {sol.Value:F3}\n";
             }
-            result += ")\n\n";
 
-            result += "Перевірка допустимості:\n";
-            result += "У 3-му стовпці таблиці немає від'ємних чисел.\n";
-            result += "Це означає, що знайдений опорний план є допустимим.\n\n";
-
-            result += $"Оптимальне значення цільової функції:\n";
-            result += $"min F* = -max F = {Math.Abs(table.ObjectiveValue):F0}\n\n";
-
-            result += "Економічна інтерпретація:\n";
-            result += "y1 = 5.75 - збільшення сировини І виду на одиницю\n";
-            result += "y2 = 0 - сировина ІІ виду в надлишку\n";
-            result += "y3 = 1.25 - збільшення сировини ІІІ виду на одиницю\n";
-            result += "y4 = 14.25 - міра збитковості виробу А";
+            result += $"\nOptimal objective function value:\n";
+            result += $"F = {table.ObjectiveValue:F3}\n";
 
             return result;
         }
